@@ -261,10 +261,16 @@ def main() -> int:
     for sec in doc.sections:
         check_footer(sec, cfg)
 
-    if font_installed(cfg["fonts"]["title"]):
-        check("标题字体已安装", cfg["fonts"]["title"], "已安装", True)
-    else:
-        check("标题字体已安装", cfg["fonts"]["title"], "未安装（可能回退）", False)
+    font_roles = [
+        ("标题字体", cfg["fonts"]["title"]),
+        ("一级标题字体", cfg["fonts"]["level1"]),
+        ("二级标题字体", cfg["fonts"]["level2"]),
+        ("正文", cfg["fonts"]["body"]),
+        ("页码", cfg["fonts"]["page_number"]),
+    ]
+    for label, name in font_roles:
+        ok = font_installed(name)
+        check(f"{label}已安装", name, "已安装" if ok else "未安装（显示会回退）", ok)
 
     print(f"\n版式校验：{path.name}\n")
     width = max(len(r[0]) for r in results)

@@ -173,8 +173,19 @@ def font_size_pt(run) -> float | None:
     return run.font.size.pt
 
 
+FONT_ALIASES = {
+    "黑体": ["SimHei"],
+    "宋体": ["SimSun", "SimSun & NSimSun"],
+    "楷体": ["KaiTi"],
+    "仿宋": ["FangSong"],
+    "楷体_GB2312": ["KaiTi_GB2312"],
+    "仿宋_GB2312": ["FangSong_GB2312"],
+}
+
+
 def font_installed(name: str) -> bool:
-    """检查字体是否在本机注册（HKLM + HKCU）。"""
+    """检查字体是否在本机注册（HKLM + HKCU），兼容中英文注册名。"""
+    wanted = {name, *FONT_ALIASES.get(name, [])}
     keys = [
         (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts"),
         (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts"),
@@ -191,7 +202,7 @@ def font_installed(name: str) -> bool:
                     value_name, _, _ = winreg.EnumValue(key, i)
                 except OSError:
                     break
-                if value_name.split(" (")[0] == name:
+                if value_name.split(" (")[0] in wanted:
                     return True
                 i += 1
         finally:

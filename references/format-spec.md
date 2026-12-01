@@ -14,11 +14,11 @@
 | 版心 | 156 × 225 mm | 由上面四项自动得出 |
 | 标题 | 方正小标宋简体，2 号（22 pt），居中 | `w:sz=44` |
 | 一级标题 | 黑体，3 号（16 pt），「一、」 | `w:sz=32` |
-| 二级标题 | 楷体，3 号，「（一）」 | `w:sz=32` |
-| 三级标题 | 仿宋，3 号，「1.」 | `w:sz=32` |
-| 四级标题 | 仿宋，3 号，「（1）」 | `w:sz=32` |
-| 正文 | 仿宋，3 号，首行缩进 2 字符，两端对齐 | `w:firstLineChars=200` |
-| 行距 | 固定值 28.9 磅（每页 22 行） | `w:line=578 w:lineRule=exact` |
+| 二级标题 | 楷体_GB2312，3 号，「（一）」 | `w:sz=32` |
+| 三级标题 | 仿宋_GB2312，3 号，「1.」 | `w:sz=32` |
+| 四级标题 | 仿宋_GB2312，3 号，「（1）」 | `w:sz=32` |
+| 正文 | 仿宋_GB2312，3 号，首行缩进 2 字符，两端对齐 | `w:firstLineChars=200` |
+| 行距 | 固定值 28 磅 | `w:line=560 w:lineRule=exact` |
 | 段前段后 | 0 | `w:before=0 w:after=0` |
 | 页码 | 宋体，4 号（14 pt），阿拉伯数字 | `w:sz=28` |
 | 页脚距边界 | 2.8 cm | 1587 twips |
@@ -60,7 +60,7 @@
 | 中文字体 | `w:rPr/w:rFonts w:eastAsia`，同时设 `w:ascii w:hAnsi w:cs` |
 | 字号 | `w:rPr/w:sz w:val`（半磅，16pt → 32） |
 | 首行缩进 | `w:pPr/w:ind w:firstLineChars="200" w:firstLine="640"` |
-| 固定行距 | `w:pPr/w:spacing w:line="580" w:lineRule="exact"` |
+| 固定行距 | `w:pPr/w:spacing w:line="560" w:lineRule="exact"` |
 | 页码域 | `w:fldSimple w:instr=" PAGE "` |
 
 ## 五、段落样式

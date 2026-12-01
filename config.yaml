@@ -18,10 +18,10 @@ fonts:
   # 字体缺失时的回退顺序（脚本会检测并提示）
   title_fallbacks: [华文中宋, 宋体]
   level1: 黑体
-  level2: 楷体
-  level3: 仿宋
-  level4: 仿宋
-  body: 仿宋
+  level2: 楷体_GB2312
+  level3: 仿宋_GB2312
+  level4: 仿宋_GB2312
+  body: 仿宋_GB2312
   page_number: 宋体
   latin: Times New Roman
 
@@ -32,13 +32,13 @@ sizes_pt:
   page_number: 14  # 4号
 
 paragraph:
-  # 固定行距 28.9 磅，每页 22 行（版心高 225mm / 22 = 28.99pt，取 28.9 留出容差）
-  line_spacing_pt: 28.9
+  # 固定行距 28 磅（老大口径），首行缩进 2 字符
+  line_spacing_pt: 28
   first_line_chars: 2
   space_before_pt: 0
   space_after_pt: 0
   # 标题与正文之间空一行
-  title_space_after_pt: 29
+  title_space_after_pt: 28
 
 page_number:
   # true 时输出「— 1 —」，false 时为纯数字

@@ -52,7 +52,7 @@ docs/                    设计说明与计划
 
 ## 版式参数
 
-改 `config.yaml` 即可。默认：A4，上 3.7 / 下 3.5 / 左 2.8 / 右 2.6 cm；标题 2 号方正小标宋；正文仿宋 3 号、固定行距 28.9 磅；页码宋体 4 号、奇右偶左各空一字、位于版心外。
+改 `config.yaml` 即可。默认：A4，上 3.7 / 下 3.5 / 左 2.8 / 右 2.6 cm；标题 2 号方正小标宋；正文仿宋 3 号、固定行距 28 磅；页码宋体 4 号、奇右偶左各空一字、位于版心外。
 
 ## GitHub 同步
 
@@ -73,12 +73,12 @@ python %USERPROFILE%\.dsh\skills\github-sync\scripts\gh.py pull gongwen
 python %USERPROFILE%\.dsh\skills\github-sync\scripts\gh.py push gongwen --tag v1.0.0
 ```
 
-**不入库的内容**：`templates/`（范文）、`corpus/`（检索统计）、`tasks/`（任务稿）、`references/learned-style.md`（风格画像）。`.gitignore` 已覆盖，禁止 `git add -f`。
+**入库范围**：技能代码、任务稿（`tasks/`）、检索素材与统计（`corpus/`）都可以上传；**只有参考范文及其衍生内容不入库**——`templates/`、`references/learned-style.md`、`corpus/template-stats.md`。`.gitignore` 已覆盖，禁止 `git add -f`。
 
 ## 依赖
 
 - Python 3.10+，`python-docx`、`PyYAML`
-- 中文字体：方正小标宋简体（标题）、黑体、楷体、仿宋、宋体
+- 中文字体：方正小标宋简体（标题）、黑体、楷体_GB2312、仿宋_GB2312、宋体
 - 可选：Microsoft Word（仅用于导出 PDF 目检）
 
 ## 已知限制
