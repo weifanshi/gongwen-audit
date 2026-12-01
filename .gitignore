@@ -1,0 +1,17 @@
+# 模板与范文：只留本地，绝不入库
+templates/
+# 检索缓存、素材原文
+corpus/
+# 每次任务的产物（可能含内部敏感信息）
+tasks/
+# 从范文自动生成的风格画像（含原文片段）
+references/learned-style.md
+# 临时文件
+_*.txt
+_*.docx
+_*.pdf
+_smoke/
+*.tmp
+__pycache__/
+*.pyc
+.superpowers/

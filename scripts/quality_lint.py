@@ -1,0 +1,235 @@
+#!/usr/bin/env python
+"""对调研信息稿做文本质量检查，并对素材引用做机器核对。
+
+用法：
+    python scripts/quality_lint.py tasks/xxx/04-定稿.md --materials tasks/xxx/01-素材清单.md
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+from common import ensure_utf8_stdout, load_config
+
+CITE = re.compile(r"\[S(\d+)\]")
+SENTENCE = re.compile(r"[^。！？；\n]+[。！？；]?")
+HEADING = re.compile(r"^(#{1,5})\s+(.*)$")
+
+SLOGANS = [
+    "高度重视", "进一步加强", "不断提升", "切实提高", "深入推进", "扎实做好",
+    "全面贯彻", "狠抓落实", "取得显著成效", "再上新台阶", "有力保障", "充分发挥",
+    "大力推动", "不断增强", "持续深化", "着力打造", "奋力开创", "保驾护航",
+]
+
+CATEGORIES = {
+    "背景": ["背景", "形势", "现状", "情况", "总体", "环境", "变化", "趋势"],
+    "分析": ["问题", "原因", "短板", "不足", "挑战", "风险", "分析", "症结", "制约"],
+    "建议": ["建议", "对策", "措施", "路径", "思考", "下一步", "改进", "完善"],
+}
+
+ACTION_VERBS = ["要", "应", "需", "建议", "加强", "完善", "健全", "建立", "推动", "强化",
+                "严格", "规范", "优化", "探索", "构建", "压实", "落实", "清理", "整合"]
+
+
+def split_sentences(text: str) -> list[str]:
+    return [s.strip() for s in SENTENCE.findall(text) if s.strip()]
+
+
+def parse_materials(path: Path) -> dict[str, str]:
+    """解析素材清单表格，返回 编号 -> 核实状态。"""
+    if not path.exists():
+        return {}
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    header: list[str] | None = None
+    code_idx = status_idx = None
+    result: dict[str, str] = {}
+    for line in lines:
+        if not line.strip().startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if header is None:
+            header = cells
+            for i, name in enumerate(cells):
+                if name in {"编号", "序号"}:
+                    code_idx = i
+                if "核实" in name:
+                    status_idx = i
+            continue
+        if all(set(c) <= set("-: ") for c in cells):
+            continue
+        if code_idx is None or code_idx >= len(cells):
+            continue
+        code = cells[code_idx].strip()
+        code = re.sub(r"[^0-9]", "", code)
+        if not code:
+            continue
+        status = cells[status_idx] if status_idx is not None and status_idx < len(cells) else "未标注"
+        result[code] = status
+    return result
+
+
+def main() -> int:
+    ensure_utf8_stdout()
+    parser = argparse.ArgumentParser(description="调研信息稿质量检查")
+    parser.add_argument("draft")
+    parser.add_argument("--materials", help="素材清单 md，用于核对引用与确认状态")
+    parser.add_argument("--config")
+    parser.add_argument("--strict", action="store_true", help="口号词等提示项也按失败处理")
+    args = parser.parse_args()
+
+    cfg = load_config(args.config)
+    path = Path(args.draft).resolve()
+    if not path.exists():
+        print(f"[错误] 找不到文件：{path}")
+        return 2
+    raw = path.read_text(encoding="utf-8-sig")
+
+    failures: list[str] = []
+    warnings: list[str] = []
+    metrics: list[tuple[str, str]] = []
+
+    headings: list[tuple[int, str]] = []
+    paragraphs: list[str] = []
+    for line in raw.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped in {"---", "***"} or stripped.startswith("<!--"):
+            continue
+        m = HEADING.match(stripped)
+        if m:
+            headings.append((len(m.group(1)), m.group(2).strip()))
+        else:
+            paragraphs.append(stripped)
+
+    body_text = "\n".join(paragraphs)
+    clean_body = CITE.sub("", body_text)
+    cjk = len(re.findall(r"[\u4e00-\u9fff]", clean_body))
+    sentences = split_sentences(clean_body)
+    avg_len = round(sum(len(s) for s in sentences) / len(sentences), 1) if sentences else 0
+    longest = max((len(s) for s in sentences), default=0)
+
+    metrics.append(("正文汉字数", str(cjk)))
+    metrics.append(("正文段落数", str(len(paragraphs))))
+    metrics.append(("句子数", str(len(sentences))))
+    metrics.append(("平均句长", f"{avg_len} 字"))
+    metrics.append(("最长句", f"{longest} 字"))
+    metrics.append(("层级标题数", str(len(headings))))
+
+    if cjk < 600:
+        warnings.append(f"正文仅 {cjk} 字，调研信息一般不少于 1000 字，请确认是否过短。")
+    if len(paragraphs) < 8:
+        warnings.append(f"正文只有 {len(paragraphs)} 段，段落偏少，层次可能不够。")
+
+    if avg_len > 60:
+        failures.append(f"平均句长 {avg_len} 字，公文体建议控制在 45 字以内。")
+    elif avg_len > 50:
+        warnings.append(f"平均句长 {avg_len} 字偏长，建议拆分长句。")
+
+    long_paras = [i + 1 for i, p in enumerate(paragraphs) if len(p) > 300]
+    if long_paras:
+        warnings.append(f"第 {', '.join(map(str, long_paras[:5]))} 段超过 300 字，建议分段。")
+
+    # 口号式表达
+    slogan_hits: Counter[str] = Counter()
+    for word in SLOGANS:
+        n = clean_body.count(word)
+        if n:
+            slogan_hits[word] = n
+    slogan_total = sum(slogan_hits.values())
+    per_1000 = round(slogan_total / max(cjk, 1) * 1000, 1)
+    metrics.append(("口号词密度", f"{per_1000} 次/千字"))
+    if slogan_hits:
+        metrics.append(("口号词明细", "、".join(f"{w}×{n}" for w, n in slogan_hits.most_common(6))))
+    if per_1000 > 10:
+        failures.append(f"口号式表达过密（{per_1000} 次/千字），建议改为事实与动作描述。")
+    elif per_1000 > 5:
+        warnings.append(f"口号式表达偏多（{per_1000} 次/千字），可再压缩。")
+
+    # 数据句引用覆盖
+    data_sentences = [s for s in sentences if re.search(r"[0-9０-９]", s)]
+    cited = [s for s in data_sentences if CITE.search(s)]
+    coverage = round(len(cited) / len(data_sentences) * 100, 1) if data_sentences else 100.0
+    metrics.append(("含数字句子", str(len(data_sentences))))
+    metrics.append(("引用覆盖率", f"{coverage}%"))
+    if data_sentences and coverage < 90:
+        failures.append(f"含数字句子引用覆盖率 {coverage}%，低于 90%；请补充 [S#] 素材编号。")
+    uncited = [s for s in data_sentences if not CITE.search(s)][:3]
+    for s in uncited:
+        warnings.append(f"未标注来源的数据句：{s[:40]}…")
+
+    # 结构：三段式
+    if len(headings) >= 3:
+        joined = "\n".join(f"{t}" for _, t in headings)
+        missing = []
+        for name, words in CATEGORIES.items():
+            if not any(w in joined for w in words):
+                missing.append(name)
+        if missing:
+            failures.append(f"缺少「{'、'.join(missing)}」部分，未体现背景—分析—建议的写作逻辑。")
+    else:
+        warnings.append("层级标题少于 3 个，无法确认背景—分析—建议结构，请人工核对。")
+
+    # 建议部分的可操作性
+    action_hits = sum(1 for p in paragraphs if p.startswith(tuple(ACTION_VERBS)))
+    metrics.append(("以动作动词开头的段落", str(action_hits)))
+    if paragraphs and action_hits / len(paragraphs) < 0.2:
+        warnings.append("以「要/应/需/加强/完善」等动作动词开头的段落偏少，建议表述可能偏空。")
+
+    # 素材核对
+    material_status: dict[str, str] = {}
+    if args.materials:
+        material_status = parse_materials(Path(args.materials))
+        metrics.append(("素材清单条目", str(len(material_status))))
+        refs = sorted({int(m) for m in CITE.findall(raw)})
+        metrics.append(("引用素材编号", "、".join(f"S{r}" for r in refs) if refs else "无"))
+        if not material_status:
+            failures.append("未能从素材清单解析出条目，请检查表格表头是否含「编号」「核实状态」。")
+        else:
+            unknown = [r for r in refs if str(r) not in material_status]
+            if unknown:
+                failures.append(f"引用了清单中不存在的素材：{'、'.join(f'S{r}' for r in unknown)}。")
+            unconfirmed = [
+                r for r in refs
+                if str(r) in material_status and not material_status[str(r)].startswith("已确认")
+            ]
+            if unconfirmed:
+                names = "、".join(f"S{r}({material_status[str(r)]})" for r in unconfirmed)
+                failures.append(f"引用了未经人工确认的素材：{names}。")
+            unused = [k for k in material_status if k not in {str(r) for r in refs}]
+            if unused:
+                warnings.append(f"素材清单中有 {len(unused)} 条未被引用：{'、'.join('S' + k for k in unused[:8])}。")
+
+    # 结论
+    print(f"\n质量检查：{path.name}\n")
+    print("【指标】")
+    width = max(len(k) for k, _ in metrics)
+    for k, v in metrics:
+        print(f"  {k:<{width}}  {v}")
+
+    print("\n【检查项】")
+    if failures:
+        for item in failures:
+            print(f"  [FAIL] {item}")
+    else:
+        print("  [PASS] 硬性检查全部通过")
+    if warnings:
+        for item in warnings:
+            print(f"  [WARN] {item}")
+    else:
+        print("  [PASS] 无提示项")
+
+    if failures:
+        print(f"\n结论：不通过（{len(failures)} 项硬性问题，{len(warnings)} 项提示）。")
+        return 1
+    if warnings and args.strict:
+        print(f"\n结论：严格模式下不通过（{len(warnings)} 项提示）。")
+        return 1
+    print(f"\n结论：通过（{len(warnings)} 项提示）。可进入排版与人工终审。")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
