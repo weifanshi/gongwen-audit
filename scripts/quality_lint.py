@@ -94,20 +94,25 @@ def main() -> int:
 
     headings: list[tuple[int, str]] = []
     paragraphs: list[str] = []
+    blocks: list[tuple] = []
     for line in raw.splitlines():
         stripped = line.strip()
         if not stripped or stripped in {"---", "***"} or stripped.startswith("<!--"):
             continue
         m = HEADING.match(stripped)
         if m:
-            headings.append((len(m.group(1)), m.group(2).strip()))
+            level, text = len(m.group(1)), m.group(2).strip()
+            headings.append((level, text))
+            blocks.append(("h", level, text))
         else:
             paragraphs.append(stripped)
+            blocks.append(("p", stripped))
 
     body_text = "\n".join(paragraphs)
     clean_body = CITE.sub("", body_text)
     cjk = len(re.findall(r"[\u4e00-\u9fff]", clean_body))
-    sentences = split_sentences(clean_body)
+    raw_sentences = split_sentences(body_text)
+    sentences = [CITE.sub("", s) for s in raw_sentences]
     avg_len = round(sum(len(s) for s in sentences) / len(sentences), 1) if sentences else 0
     longest = max((len(s) for s in sentences), default=0)
 
@@ -148,8 +153,8 @@ def main() -> int:
     elif per_1000 > 5:
         warnings.append(f"口号式表达偏多（{per_1000} 次/千字），可再压缩。")
 
-    # 数据句引用覆盖
-    data_sentences = [s for s in sentences if re.search(r"[0-9０-９]", s)]
+    # 数据句引用覆盖（在保留标记的句子上判断）
+    data_sentences = [s for s in raw_sentences if re.search(r"[0-9０-９]", CITE.sub("", s))]
     cited = [s for s in data_sentences if CITE.search(s)]
     coverage = round(len(cited) / len(data_sentences) * 100, 1) if data_sentences else 100.0
     metrics.append(("含数字句子", str(len(data_sentences))))
@@ -158,7 +163,7 @@ def main() -> int:
         failures.append(f"含数字句子引用覆盖率 {coverage}%，低于 90%；请补充 [S#] 素材编号。")
     uncited = [s for s in data_sentences if not CITE.search(s)][:3]
     for s in uncited:
-        warnings.append(f"未标注来源的数据句：{s[:40]}…")
+        warnings.append(f"未标注来源的数据句：{CITE.sub('', s)[:40]}…")
 
     # 结构：三段式
     if len(headings) >= 3:
@@ -172,11 +177,20 @@ def main() -> int:
     else:
         warnings.append("层级标题少于 3 个，无法确认背景—分析—建议结构，请人工核对。")
 
-    # 建议部分的可操作性
-    action_hits = sum(1 for p in paragraphs if p.startswith(tuple(ACTION_VERBS)))
-    metrics.append(("以动作动词开头的段落", str(action_hits)))
-    if paragraphs and action_hits / len(paragraphs) < 0.2:
-        warnings.append("以「要/应/需/加强/完善」等动作动词开头的段落偏少，建议表述可能偏空。")
+    # 建议部分的可操作性（只看「建议/对策」一级标题之后的段落）
+    suggestion_mode = False
+    suggestion_paras: list[str] = []
+    for block in blocks:
+        if block[0] == "h":
+            _, level, text = block
+            if level == 2:
+                suggestion_mode = any(w in text for w in CATEGORIES["建议"])
+        elif suggestion_mode:
+            suggestion_paras.append(block[1])
+    action_hits = sum(1 for p in suggestion_paras if p.startswith(tuple(ACTION_VERBS)))
+    metrics.append(("建议段动作开头", f"{action_hits}/{len(suggestion_paras)}"))
+    if suggestion_paras and action_hits / len(suggestion_paras) < 0.5:
+        warnings.append("建议部分以「建议/要/应/需」等动作开头的段落偏少，表述可能偏空。")
 
     # 素材核对
     material_status: dict[str, str] = {}

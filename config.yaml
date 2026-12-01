@@ -32,8 +32,8 @@ sizes_pt:
   page_number: 14  # 4号
 
 paragraph:
-  # 固定行距，每页约 22 行（版心高 225mm / 22 = 28.99pt）
-  line_spacing_pt: 29
+  # 固定行距 28.9 磅，每页 22 行（版心高 225mm / 22 = 28.99pt，取 28.9 留出容差）
+  line_spacing_pt: 28.9
   first_line_chars: 2
   space_before_pt: 0
   space_after_pt: 0
