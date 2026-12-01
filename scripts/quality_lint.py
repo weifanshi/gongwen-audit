@@ -39,6 +39,14 @@ def split_sentences(text: str) -> list[str]:
     return [s.strip() for s in SENTENCE.findall(text) if s.strip()]
 
 
+def norm_heading(text: str) -> str:
+    """去掉编号与标点，用于大纲节点与成稿标题的比对。"""
+    text = text.strip().replace("\u3000", "")
+    text = re.sub(r"^(?:[一二三四五六七八九十百]+、|（[一二三四五六七八九十百]+）|[0-9]+[.、)]|（[0-9]+）)", "", text)
+    drop = set(" \t\r\n") | set("，。、；：！？“”‘’（）《》〈〉-—…·|#") | {chr(34), "'"}
+    return "".join(ch for ch in text if ch not in drop)
+
+
 def parse_materials(path: Path) -> dict[str, str]:
     """解析素材清单表格，返回 编号 -> 核实状态。"""
     if not path.exists():
@@ -77,6 +85,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="调研信息稿质量检查")
     parser.add_argument("draft")
     parser.add_argument("--materials", help="素材清单 md，用于核对引用与确认状态")
+    parser.add_argument("--outline", help="用户大纲 md，用于核对节点是否全部成文")
     parser.add_argument("--config")
     parser.add_argument("--strict", action="store_true", help="口号词等提示项也按失败处理")
     args = parser.parse_args()
@@ -191,6 +200,37 @@ def main() -> int:
     metrics.append(("建议段动作开头", f"{action_hits}/{len(suggestion_paras)}"))
     if suggestion_paras and action_hits / len(suggestion_paras) < 0.5:
         warnings.append("建议部分以「建议/要/应/需」等动作开头的段落偏少，表述可能偏空。")
+
+    # 大纲符合度：用户给的节点必须都成文
+    if args.outline:
+        outline_file = Path(args.outline)
+        if not outline_file.exists():
+            failures.append(f"找不到大纲文件：{outline_file}")
+        else:
+            raw_nodes: list[tuple[int, str]] = []
+            for line in outline_file.read_text(encoding="utf-8-sig").splitlines():
+                m = HEADING.match(line.strip())
+                if m:
+                    raw_nodes.append((len(m.group(1)), m.group(2).strip()))
+            has_h2 = any(level == 2 for level, _ in raw_nodes)
+            wanted = {2, 3} if has_h2 else {1, 2, 3}
+            outline_nodes = [(level, text) for level, text in raw_nodes if level in wanted]
+            draft_heads = [norm_heading(t) for _, t in headings]
+            missing_top, missing_sub = [], []
+            for level, text in outline_nodes:
+                key = norm_heading(text)
+                if any(key in h or h in key for h in draft_heads if h):
+                    continue
+                (missing_top if level <= 2 else missing_sub).append(text)
+            total = len(outline_nodes)
+            covered = total - len(missing_top) - len(missing_sub)
+            if total:
+                metrics.append(("大纲节点", f"{covered}/{total}"))
+                metrics.append(("大纲覆盖率", f"{round(covered / total * 100, 1)}%"))
+            for text in missing_top:
+                failures.append(f"大纲节点未成文：{text}")
+            for text in missing_sub:
+                failures.append(f"大纲子节点未成文：{text}")
 
     # 素材核对
     material_status: dict[str, str] = {}

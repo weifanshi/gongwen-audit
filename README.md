@@ -12,6 +12,7 @@
 | 版式机器校验 | `scripts/check_format.py`，60+ 项逐条检查 |
 | 文本质量检查 | `scripts/quality_lint.py`，口号词、引用覆盖、结构完整性 |
 | 仿照范文学习 | `scripts/learn_templates.py` + `references/learned-style.md` |
+| 按大纲成文 | `scripts/outline_mode.py` + `quality_lint.py --outline` |
 | 任务归档与 GitHub 同步 | `scripts/new_task.py` + `github-sync` |
 
 ## 安装
@@ -30,6 +31,7 @@ mklink /J "C:\Users\Administrator\.dsh\skills\gongwen-audit" "D:\公文调研信
 cd /d D:\公文调研信息写作Agent
 
 python scripts\new_task.py --title "内部控制视角下审计整改质效提升" --length 1800
+python scripts\outline_mode.py --outline 大纲.md --length 1800   :: 已有大纲时用这个
 python scripts\learn_templates.py          :: 有范文时先跑
 python scripts\build_docx.py tasks\<目录>\04-定稿.md -o tasks\<目录>\05-调研信息.docx
 python scripts\check_format.py tasks\<目录>\05-调研信息.docx
