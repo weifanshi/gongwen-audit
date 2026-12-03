@@ -102,6 +102,8 @@ def main() -> int:
     parser.add_argument("--config")
     parser.add_argument("--genre", choices=["jianbao", "gongwen"], default="jianbao",
                         help="文体：jianbao 按内审简报体校验（默认，要求编者按与 2—4 个一级标题）；gongwen 跳过简报专项")
+    parser.add_argument("--skip-citation", action="store_true",
+                        help="人工定稿已删 [S#] 标记时跳过引用覆盖率检查")
     parser.add_argument("--strict", action="store_true", help="口号词等提示项也按失败处理")
     args = parser.parse_args()
 
@@ -176,6 +178,7 @@ def main() -> int:
     metrics.append(("二级标题数", str(len(l2))))
 
     # 简报体专项（依据 30 篇内审简报实测）
+    editor_text = ""
     if args.genre == "jianbao":
         editor_text = next((p for p in paragraphs if p.startswith("编者按")), "")
         if not editor_text:
@@ -221,6 +224,30 @@ def main() -> int:
         metrics.append(("二级标题判断句", f"{len(metric_hits)}/{len(l2)}"))
         for t in vague:
             warnings.append(f"二级标题「{t}」过于空泛，建议改为「判断 + 具体表现」，如「内控不足，表现为决策失范」。")
+
+    # 用户改稿偏好（2026-12-03 实测）
+    if editor_text and re.search(r"[〔\[]20\d\d[〕\]]", editor_text):
+        warnings.append("编者按里带具体文号，用户改稿时倾向删掉文号、只保留文件名。")
+    section = ""
+    method_titles: list[str] = []
+    proposal_titles: list[str] = []
+    for block in blocks:
+        if block[0] != "h":
+            continue
+        _, level, text = block
+        if level == 2:
+            section = text
+        elif level == 3:
+            if "审计方法" in section or "审计思路" in section or "方法和思路" in section:
+                method_titles.append(text)
+            if "建议" in section or "对策" in section:
+                proposal_titles.append(text)
+    for title in method_titles:
+        if "：" in title or ":" in title:
+            warnings.append(f"审计方法类二级标题「{title}」带了冒号说明；用户改稿时倾向只留名称，如「（一）内控审计」。")
+    for title in proposal_titles:
+        if "、" in title.split("：")[0]:
+            warnings.append(f"政策建议小标题「{title}」用顿号列举；用户改稿时倾向动宾对仗，如「明确制度标准，推动登记备案」。")
 
     # 案例密度：问题篇是否落到"例如，某单位"
     case_hits = clean_body.count("例如") + clean_body.count("比如")
@@ -325,17 +352,20 @@ def main() -> int:
         failures.append(
             f"正文含 {ascii_punct} 个紧邻汉字的英文标点，应改为全角，例如 ，；：？！（）")
 
-    # 数据句引用覆盖（在保留标记的句子上判断）
-    data_sentences = [s for s in raw_sentences if re.search(r"[0-9０-９]", CITE.sub("", s))]
-    cited = [s for s in data_sentences if CITE.search(s)]
-    coverage = round(len(cited) / len(data_sentences) * 100, 1) if data_sentences else 100.0
-    metrics.append(("含数字句子", str(len(data_sentences))))
-    metrics.append(("引用覆盖率", f"{coverage}%"))
-    if data_sentences and coverage < 90:
-        failures.append(f"含数字句子引用覆盖率 {coverage}%，低于 90%；请补充 [S#] 素材编号。")
-    uncited = [s for s in data_sentences if not CITE.search(s)][:3]
-    for s in uncited:
-        warnings.append(f"未标注来源的数据句：{CITE.sub('', s)[:40]}…")
+    # 数据句引用覆盖（在保留标记的句子上判断；人工定稿可跳过）
+    if args.skip_citation:
+        metrics.append(("引用核对", "已跳过（人工定稿无标记）"))
+    else:
+        data_sentences = [s for s in raw_sentences if re.search(r"[0-9０-９]", CITE.sub("", s))]
+        cited = [s for s in data_sentences if CITE.search(s)]
+        coverage = round(len(cited) / len(data_sentences) * 100, 1) if data_sentences else 100.0
+        metrics.append(("含数字句子", str(len(data_sentences))))
+        metrics.append(("引用覆盖率", f"{coverage}%"))
+        if data_sentences and coverage < 90:
+            failures.append(f"含数字句子引用覆盖率 {coverage}%，低于 90%；请补充 [S#] 素材编号。")
+        uncited = [s for s in data_sentences if not CITE.search(s)][:3]
+        for s in uncited:
+            warnings.append(f"未标注来源的数据句：{CITE.sub('', s)[:40]}…")
 
     # 结构：三段式
     if len(headings) >= 3:
