@@ -15,15 +15,56 @@
 | 按大纲成文 | `scripts/outline_mode.py` + `quality_lint.py --outline` |
 | 任务归档与 GitHub 同步 | `scripts/new_task.py` + `github-sync` |
 
-## 安装
+## 安装（新机器四步）
 
-技能通过目录联接挂到 DSH 技能目录，改代码即时生效：
+本技能不是"克隆即用"，四步都要走完。
+
+**第一步：克隆到固定路径**
+
+```bat
+git clone https://github.com/weifanshi/gongwen-audit.git "D:\公文调研信息写作Agent"
+```
+
+路径建议固定，后面脚本与文档都按这个路径写。换个路径也能用，但要同步改文档里的示例。
+
+**第二步：装依赖**
+
+```bat
+cd /d D:\公文调研信息写作Agent
+pip install -r requirements.txt
+```
+
+必需：`python-docx`、`PyYAML`；可选：`PyMuPDF`（处理扫描件 PDF 时用）。
+
+**第三步：确认中文字体**
+
+版式校验会检查字体是否安装，缺字体只会降级提示，但导出的 Word 在别人机器上会走样：
+
+- 方正小标宋简体（标题，商业字体，自行取得授权）
+- 黑体、楷体_GB2312、仿宋_GB2312、宋体
+
+**第四步：挂到技能目录**
 
 ```bat
 mklink /J "C:\Users\Administrator\.dsh\skills\gongwen-audit" "D:\公文调研信息写作Agent"
 ```
 
-已安装时无需重复。验证：新开会话，技能列表中出现 `gongwen-audit`。
+Linux / 麒麟机器用软链接：`ln -s /path/to/gongwen-audit ~/.dsh/skills/gongwen-audit`。
+
+验证：新开会话，技能列表中出现 `gongwen-audit`；随机跑一条 `python scripts/quality_lint.py 某个稿子.md` 不报导入错误。
+
+### 换机器会缺什么
+
+有三类资产**按设计不入库**（含范文原文或本机绝对路径），新机器上不存在：
+
+| 缺的 | 影响 | 补法 |
+|---|---|---|
+| `templates/` 范文 | `learn_templates.py` 无料可学 | 自行放入一批同类范文（doc/docx/pdf/wps，pdf 先转文本） |
+| `corpus/` 统计与搭配库 | `style_guard.py check` 报「缺少搭配库」 | 有范文后跑 `learn_templates.py` 与 `style_guard.py build` |
+| `references/learned-style.md` | 无逐篇风格画像 | 通读范文后自行撰写，或直接用已入库的 `corpus-profile.md` |
+
+**没有这些也能写稿**：词表、句式规则、结构检查、版式校验、标点规范都照常工作；
+只有"语料搭配覆盖率"这一项用不了。
 
 ## 快速开始
 

@@ -1,0 +1,4 @@
+python-docx>=1.0
+PyYAML>=6.0
+# 可选：扫描件 PDF 转图（政策文件 OCR 用）
+PyMuPDF>=1.23
