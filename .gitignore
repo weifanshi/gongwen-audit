@@ -1,7 +1,7 @@
 # 参考范文及其衍生内容：绝不上传（老大明确要求）
 templates/
 references/learned-style.md
-corpus/template-stats.md
+corpus/
 
 # 渲染出的页面图：体积大、可随时再生
 tasks/**/pages/

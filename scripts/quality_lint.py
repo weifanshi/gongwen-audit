@@ -232,6 +232,33 @@ def main() -> int:
             "公文要求权威、规范、程序，请按 references/style-guide.md 的替换表改为书面表述。")
     elif colloquial_density > 6:
         warnings.append(f"有口语化倾向（{colloquial_density} 分/千字），建议压缩到 6 分/千字以内。")
+    # 口语句式检测：不查词，查结构。命中即提示（不否决），供人工复核。
+    PATTERNS = [
+        (r"(谁也不|谁都不|谁也没|没人|没有人|大家)[^。；！？]{0,12}(管|理|碰|愿意|在乎|敢|愿意碰)", "泛指主语＋口语动词"),
+        (r"(?:^|[。；！？\n])\s*(这事|那事|这件事|那件事|这事儿|这些事|那些事|这么一)", "指代词开头"),
+        (r"[^。！？；\n]{2,40}[吧呢啊嘛呗][。！？；\n]", "句末语气词"),
+        (r"把[^。；！？]{0,18}给[^。；！？]{0,18}", "「把……给……」结构"),
+        (r"[^。；！？]{2,20}的话[，。；！？]", "「……的话」条件句"),
+        (r"挺[^。；！？]{0,10}的", "「挺……的」"),
+        (r"(看看|试试|问问|想想|说说|听听|琢磨琢磨|商量商量)", "动词重叠"),
+        (r"(啥|咋|咋办|咋样|干啥)", "方言口语词"),
+    ]
+    colloquial_sentences = []
+    for pattern, label in PATTERNS:
+        for m in re.finditer(pattern, clean_body):
+            snippet = clean_body[max(0, m.start() - 12): m.end() + 12].replace("\n", " ")
+            colloquial_sentences.append((label, snippet.strip()))
+    if colloquial_sentences:
+        metrics.append(("疑似口语句", str(len(colloquial_sentences))))
+        seen = set()
+        for label, snippet in colloquial_sentences:
+            key = (label, snippet[:20])
+            if key in seen:
+                continue
+            seen.add(key)
+            warnings.append(f"疑似口语句式（{label}）：…{snippet}…")
+    else:
+        metrics.append(("疑似口语句", "0"))
     # 数据句引用覆盖（在保留标记的句子上判断）
     data_sentences = [s for s in raw_sentences if re.search(r"[0-9０-９]", CITE.sub("", s))]
     cited = [s for s in data_sentences if CITE.search(s)]
