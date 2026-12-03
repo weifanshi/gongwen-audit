@@ -137,10 +137,43 @@ def main() -> int:
     if len(paragraphs) < 8:
         warnings.append(f"正文只有 {len(paragraphs)} 段，段落偏少，层次可能不够。")
 
-    if avg_len > 60:
-        failures.append(f"平均句长 {avg_len} 字，公文体建议控制在 45 字以内。")
-    elif avg_len > 50:
-        warnings.append(f"平均句长 {avg_len} 字偏长，建议拆分长句。")
+    if avg_len > 70:
+        failures.append(f"平均句长 {avg_len} 字，超过 70 字基本是没断句；内审简报实测中位 55 字。")
+    elif avg_len > 60:
+        warnings.append(f"平均句长 {avg_len} 字偏长，简报体实测中位 55 字，建议拆句。")
+
+    # 简报体专项（依据 30 篇内审简报归纳）
+    if "编者按" not in raw[:400]:
+        warnings.append("未见「编者按」。内审简报 30/30 篇都有编者按，建议补写（背景+范围+发现+要求）。")
+    else:
+        metrics.append(("编者按", "有"))
+
+    l1 = [t for lv, t in headings if lv == 2]
+    l2 = [t for lv, t in headings if lv == 3]
+    metrics.append(("一级标题数", str(len(l1))))
+    metrics.append(("二级标题数", str(len(l2))))
+    if l1:
+        if len(l1) > 4:
+            warnings.append(f"一级标题 {len(l1)} 个，实测多数为 2—4 个，过多会稀释重点。")
+        bad = [t for t in l1 if "关于" in t or t.endswith("？") or t.endswith("?")]
+        for t in bad:
+            warnings.append(f"一级标题「{t}」是「关于……」或问句，简报体多用名词性/动宾短语。")
+
+    # 二级标题是否写成"判断 + 具体表现"
+    if l2:
+        vague = [t for t in l2
+                 if re.search(r"(问题分析|存在的问题|有关问题|情况分析|问题研究)$", t)
+                 or t in {"问题", "现状", "分析", "建议"}]
+        metric_hits = [t for t in l2 if ("，" in t or "表现为" in t or "、" in t)]
+        metrics.append(("二级标题判断句", f"{len(metric_hits)}/{len(l2)}"))
+        for t in vague:
+            warnings.append(f"二级标题「{t}」过于空泛，建议改为「判断 + 具体表现」，如「内控不足，表现为决策失范」。")
+
+    # 案例密度：问题篇是否落到"例如，某单位"
+    case_hits = clean_body.count("例如") + clean_body.count("比如")
+    metrics.append(("案例提示词", str(case_hits)))
+    if l2 and case_hits == 0:
+        warnings.append("全文没有「例如，某单位……」式案例。问题类简报宜给 1—3 个具体案例支撑判断。")
 
     long_paras = [i + 1 for i, p in enumerate(paragraphs) if len(p) > 300]
     if long_paras:

@@ -136,6 +136,21 @@ python scripts/learn_templates.py
 标题句式、开头切法、问题怎么摆、建议怎么落、段落长度、常用连接词、详略比例。
 之后每次写作先读该文件。
 
+### 本机语料现状（2026-12-03）
+
+`templates/` 已放入 30 篇内审工作简报（2023—2026 年，总行内审司 + 云南、广东、海南、甘肃分行），
+已生成 `corpus/template-stats.md` 与 `references/learned-style.md`。三条结论已固化进通用规则：
+
+| 结论 | 落到哪里 |
+|---|---|
+| 简报体三种结构范式（制度修订 / 问题建议 / 经验做法） | `references/outline-mode.md` 第八节 |
+| 一级标题用短语、二级用「判断 + 具体表现」 | `references/style-guide.md` 第二节 |
+| 平均句长中位 55 字、一级标题 2—4 个、必写编者按 | `scripts/quality_lint.py` + `references/quality-rubric.md` |
+
+**注意**：`learned-style.md`、`corpus/`、`templates/` 均不入库，换机器需重新放范文、重新生成。
+通用规则（style-guide / outline-mode / quality-rubric / quality_lint）已入库，换机器自动生效。
+
+
 ## 五、版式速查
 
 | 元素 | 规格 |
