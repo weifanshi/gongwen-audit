@@ -155,6 +155,13 @@ def main() -> int:
     elif avg_len > 60:
         warnings.append(f"平均句长 {avg_len} 字偏长，简报体实测中位 55 字，建议拆句。")
 
+    # 标题形态：慎用"对……的……思考"
+    first_line = next((l.strip() for l in raw.splitlines() if l.strip() and not l.startswith("---")), "")
+    title_text = first_line.lstrip("#").strip()
+    if title_text.startswith("对") and ("的思考" in title_text or "的研究" in title_text):
+        warnings.append(
+            f"标题「{title_text}」为“关于式”结构，可考虑改为“X 及 Y”或对仗式，见 style-guide 2.3.0。")
+
     # 简报体专项（依据 30 篇内审简报归纳）
     if "编者按" not in raw[:400]:
         warnings.append("未见「编者按」。内审简报 30/30 篇都有编者按，建议补写（背景+范围+发现+要求）。")
