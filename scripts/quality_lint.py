@@ -25,6 +25,19 @@ SLOGANS = [
     "大力推动", "不断增强", "持续深化", "着力打造", "奋力开创", "保驾护航",
 ]
 
+# 口语化表述：公文要求权威、规范、程序。正文偶有一两处可接受，成片出现则失体。
+# 分两级：重口语按 1 分计，轻口语按 0.5 分计。
+COLLOQUIAL_HEAVY = [
+    "说白了", "说到底", "换句话说", "简单说", "反正", "搞不好", "搞定", "折腾",
+    "甩锅", "扯皮", "头疼", "抓瞎", "一锅粥", "满天飞", "老大难", "老一套",
+    "差不多", "一大堆", "一堆", "什么的", "之类", "咱们", "大家", "我觉得", "我们认为",
+    "没办法", "不好办", "弄得",
+]
+# 单字词不再入表：中文无词边界，"整"会命中"整改"、"搞"会命中"搞好"之外的大量合成词。
+COLLOQUIAL_LIGHT = [
+    "其实", "基本上", "大概", "大致", "非常", "特别", "一点",
+    "打通", "卡住", "拖着", "牵扯", "搞定", "搞成", "弄成", "折腾",
+]
 CATEGORIES = {
     "背景": ["背景", "形势", "现状", "情况", "总体", "环境", "变化", "趋势", "沿革", "依据", "基础", "概况"],
     "分析": ["问题", "原因", "短板", "不足", "挑战", "风险", "分析", "症结", "制约", "堵点", "难点", "表现"],
@@ -195,6 +208,30 @@ def main() -> int:
     elif per_1000 > 5:
         warnings.append(f"口号式表达偏多（{per_1000} 次/千字），可再压缩。")
 
+    # 口语化检测：重口语 1 分、轻口语 0.5 分，按千字密度判定
+    heavy_hits: Counter[str] = Counter()
+    light_hits: Counter[str] = Counter()
+    for word in COLLOQUIAL_HEAVY:
+        n = clean_body.count(word)
+        if n:
+            heavy_hits[word] = n
+    for word in COLLOQUIAL_LIGHT:
+        n = clean_body.count(word)
+        if n:
+            light_hits[word] = n
+    colloquial_score = sum(heavy_hits.values()) + 0.5 * sum(light_hits.values())
+    colloquial_density = round(colloquial_score / max(cjk, 1) * 1000, 1)
+    metrics.append(("口语度", f"{colloquial_density} 分/千字"))
+    if heavy_hits:
+        metrics.append(("重口语明细", "、".join(f"{w}×{n}" for w, n in heavy_hits.most_common(5))))
+    if light_hits:
+        metrics.append(("轻口语明细", "、".join(f"{w}×{n}" for w, n in light_hits.most_common(5))))
+    if colloquial_density > 12:
+        failures.append(
+            f"口语化偏多（{colloquial_density} 分/千字，重口语 {sum(heavy_hits.values())} 处）："
+            "公文要求权威、规范、程序，请按 references/style-guide.md 的替换表改为书面表述。")
+    elif colloquial_density > 6:
+        warnings.append(f"有口语化倾向（{colloquial_density} 分/千字），建议压缩到 6 分/千字以内。")
     # 数据句引用覆盖（在保留标记的句子上判断）
     data_sentences = [s for s in raw_sentences if re.search(r"[0-9０-９]", CITE.sub("", s))]
     cited = [s for s in data_sentences if CITE.search(s)]
