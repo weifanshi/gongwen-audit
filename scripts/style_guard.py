@@ -13,7 +13,7 @@
     python scripts/style_guard.py check 04-定稿.md --top 10
 
 判定：覆盖率 = 句子双字组中命中库的比例。低于阈值且长度适中的句子列为"可疑"。
-实测标定：正式内审简报平均约 56%，口语化稿件约 18%；40% 以下基本可判为"不像公文"。
+实测标定（30 篇留一法）：文档平均 63.0%（最低 43.5%，最高 72.1%）；句子级中位 63.2%，P05 35.5%。
 本工具只做提示，不做否决——覆盖率受主题影响，专业领域稿可能整体偏低。
 """
 
@@ -96,7 +96,10 @@ def check(draft: Path, threshold: float, top: int, min_len: int) -> int:
     print(f"\n搭配覆盖率检查：{draft.name}")
     print(f"  句子数 {len(rows)}，平均覆盖率 {avg * 100:.1f}%，阈值 {threshold * 100:.0f}%")
     low = [r for r in rows if r[0] < threshold]
-    print(f"  低于阈值 {len(low)} 句\n")
+    print(f"  低于阈值 {len(low)} 句")
+    if avg < 0.50:
+        print("  [提示] 全文平均覆盖率低于 50%，范文最低为 43.5%，整篇可能偏口语。")
+    print()
     for rate, sentence in low[:top]:
         print(f"  [{rate * 100:5.1f}%] {sentence[:70]}")
     print("\n提示：覆盖率低不等于错，可能只是主题词不在范文里；"
@@ -114,7 +117,7 @@ def main() -> int:
 
     p = sub.add_parser("check", help="检查稿子")
     p.add_argument("draft")
-    p.add_argument("--threshold", type=float, default=0.40, help="覆盖率阈值，默认 0.40")
+    p.add_argument("--threshold", type=float, default=0.35, help="句子覆盖率阈值，默认 0.35")
     p.add_argument("--top", type=int, default=15, help="最多列多少句")
     p.add_argument("--min-len", type=int, default=12, help="只检查不少于 N 个汉字的句子")
 

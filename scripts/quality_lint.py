@@ -226,12 +226,14 @@ def main() -> int:
         metrics.append(("重口语明细", "、".join(f"{w}×{n}" for w, n in heavy_hits.most_common(5))))
     if light_hits:
         metrics.append(("轻口语明细", "、".join(f"{w}×{n}" for w, n in light_hits.most_common(5))))
-    if colloquial_density > 12:
+    # 阈值来自 30 篇内审简报实测：中位 0.00，P90 0.42，最大 0.51（分/千字）
+    if colloquial_density > 4:
         failures.append(
             f"口语化偏多（{colloquial_density} 分/千字，重口语 {sum(heavy_hits.values())} 处）："
-            "公文要求权威、规范、程序，请按 references/style-guide.md 的替换表改为书面表述。")
-    elif colloquial_density > 6:
-        warnings.append(f"有口语化倾向（{colloquial_density} 分/千字），建议压缩到 6 分/千字以内。")
+            "范文实测中位 0、最大 0.51，请按 references/style-guide.md 的替换表改为书面表述。")
+    elif colloquial_density > 1.5:
+        warnings.append(
+            f"有口语化倾向（{colloquial_density} 分/千字，范文最大 0.51），建议压缩到 1.5 以内。")
     # 口语句式检测：不查词，查结构。命中即提示（不否决），供人工复核。
     PATTERNS = [
         (r"(谁也不|谁都不|谁也没|没人|没有人|大家)[^。；！？]{0,12}(管|理|碰|愿意|在乎|敢|愿意碰)", "泛指主语＋口语动词"),
@@ -250,6 +252,9 @@ def main() -> int:
             colloquial_sentences.append((label, snippet.strip()))
     if colloquial_sentences:
         metrics.append(("疑似口语句", str(len(colloquial_sentences))))
+        if len(colloquial_sentences) >= 3:
+            warnings.append(
+                "疑似口语句式 %d 处（范文 30 篇零命中），八成是口语句，请逐条改写。" % len(colloquial_sentences))
         seen = set()
         for label, snippet in colloquial_sentences:
             key = (label, snippet[:20])
