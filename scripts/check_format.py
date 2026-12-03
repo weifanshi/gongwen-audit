@@ -18,6 +18,7 @@ from docx.oxml.ns import qn
 
 from common import (
     STYLE_BODY,
+    STYLE_EDITOR,
     STYLE_HEADING,
     STYLE_TITLE,
     cn_number,
@@ -167,6 +168,23 @@ def check_heading(p, level: int, index: int, cfg: dict) -> None:
     check(f"{label}编号", expected, text[:8], ok)
 
 
+def check_editor_note(p, cfg: dict) -> None:
+    run = next((r for r in p.runs if r.text.strip()), None)
+    if run is None:
+        check("编者按格式", "有文本", "空段落", False)
+        return
+    rpr = run._element.find(qn("w:rPr"))
+    rfonts = rpr.find(qn("w:rFonts")) if rpr is not None else None
+    east = rfonts.get(qn("w:eastAsia")) if rfonts is not None else None
+    size = pt_or_none(run.font.size)
+    expected_font = cfg["fonts"]["editor_note"]
+    expected_size = cfg["sizes_pt"]["editor_note"]
+    check("编者按字体", expected_font, str(east), east == expected_font)
+    check("编者按字号", f"{expected_size}pt", f"{size}pt",
+          size is not None and abs(size - expected_size) <= TOL_PT)
+    check("编者按加粗", "加粗", "加粗" if run.bold else "未加粗", bool(run.bold))
+
+
 def body_problems(p, cfg: dict) -> list[str]:
     """返回该正文段落的格式问题列表，空列表表示合格。"""
     problems = []
@@ -225,6 +243,7 @@ def main() -> int:
     heading_counters = {1: 0, 2: 0, 3: 0, 4: 0}
     heading_totals = {1: 0, 2: 0, 3: 0, 4: 0}
     body_count = 0
+    editor_count = 0
     body_issues: list[str] = []
     text_all = []
     for para in doc.paragraphs:
@@ -243,12 +262,17 @@ def main() -> int:
                 heading_counters[deeper] = 0
             heading_totals[level] += 1
             check_heading(para, level, heading_counters[level], cfg)
+        elif style == STYLE_EDITOR:
+            editor_count += 1
+            check_editor_note(para, cfg)
         elif style == STYLE_BODY:
             body_count += 1
             body_issues.extend(body_problems(para, cfg))
 
     check("存在公文标题", "1 个", f"{title_count} 个", title_count == 1)
     check("正文段落", "≥1", f"{body_count}", body_count >= 1)
+    if editor_count:
+        check("编者按段落", "≤1 段", f"{editor_count} 段", editor_count <= 1)
     detail = "；".join(body_issues[:3]) + ("…" if len(body_issues) > 3 else "")
     check("正文格式", "全段合格", detail or "全部合格", not body_issues)
     for level in (1, 2, 3, 4):

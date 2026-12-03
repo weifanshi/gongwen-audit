@@ -22,6 +22,7 @@ from docx.shared import Cm, Pt
 
 from common import (
     STYLE_BODY,
+    STYLE_EDITOR,
     STYLE_HEADING,
     STYLE_TITLE,
     ensure_utf8_stdout,
@@ -60,6 +61,10 @@ def parse_markdown(path: Path) -> tuple[dict, list[tuple[int, str]]]:
             continue
         if stripped in {"---", "***", "___"}:
             continue
+        if stripped.startswith(">"):
+            stripped = stripped.lstrip(">").strip()
+            if not stripped:
+                continue
         heading = re.match(r"^(#{1,5})\s+(.*)$", stripped)
         if heading:
             blocks.append((len(heading.group(1)), heading.group(2)))
@@ -91,6 +96,7 @@ def setup_styles(doc, cfg: dict) -> None:
     roles = {
         STYLE_TITLE: cfg["fonts"]["title"],
         STYLE_BODY: cfg["fonts"]["body"],
+        STYLE_EDITOR: cfg["fonts"]["editor_note"],
         STYLE_HEADING[1]: cfg["fonts"]["level1"],
         STYLE_HEADING[2]: cfg["fonts"]["level2"],
         STYLE_HEADING[3]: cfg["fonts"]["level3"],
@@ -215,6 +221,15 @@ def add_heading(doc, level: int, text: str, cfg: dict, counters: list[int]) -> N
     set_run_font(run, cfg["fonts"][f"level{level}"], cfg["fonts"]["latin"], cfg["sizes_pt"]["heading"])
 
 
+def add_editor_note(doc, text: str, cfg: dict) -> None:
+    """编者按：楷体三号加粗，首行缩进 2 字符（依据简报模板）。"""
+    para = doc.add_paragraph(style=STYLE_EDITOR)
+    set_paragraph_layout(para, cfg, first_line=True)
+    run = para.add_run(text)
+    set_run_font(run, cfg["fonts"]["editor_note"], cfg["fonts"]["latin"],
+                 cfg["sizes_pt"]["editor_note"], bold=True)
+
+
 def add_body(doc, text: str, cfg: dict) -> None:
     para = doc.add_paragraph(style=STYLE_BODY)
     set_paragraph_layout(para, cfg, first_line=True)
@@ -250,7 +265,10 @@ def build(md_path: Path, out_path: Path, cfg: dict) -> dict:
         if not text:
             continue
         if level == 0:
-            add_body(doc, text, cfg)
+            if text.startswith("编者按"):
+                add_editor_note(doc, text, cfg)
+            else:
+                add_body(doc, text, cfg)
             stats["paragraphs"] += 1
             body_chars += len(text)
         elif level == 1:

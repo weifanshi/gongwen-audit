@@ -34,6 +34,7 @@ CN_DIGITS = "零一二三四五六七八九"
 # 段落样式名：生成与校验共用，避免靠字体反推层级
 STYLE_TITLE = "GW标题"
 STYLE_BODY = "GW正文"
+STYLE_EDITOR = "GW编者按"
 STYLE_HEADING = {1: "GW一级", 2: "GW二级", 3: "GW三级", 4: "GW四级"}
 
 

@@ -100,6 +100,8 @@ def main() -> int:
     parser.add_argument("--materials", help="素材清单 md，用于核对引用与确认状态")
     parser.add_argument("--outline", help="用户大纲 md，用于核对节点是否全部成文")
     parser.add_argument("--config")
+    parser.add_argument("--genre", choices=["jianbao", "gongwen"], default="jianbao",
+                        help="文体：jianbao 按内审简报体校验（默认，要求编者按与 2—4 个一级标题）；gongwen 跳过简报专项")
     parser.add_argument("--strict", action="store_true", help="口号词等提示项也按失败处理")
     args = parser.parse_args()
 
@@ -156,28 +158,59 @@ def main() -> int:
         warnings.append(f"平均句长 {avg_len} 字偏长，简报体实测中位 55 字，建议拆句。")
 
     # 标题形态：慎用"对……的……思考"
+    fm = re.match(r"^---\s*\n(.*?)\n---", raw, re.S)
+    fm_title = ""
+    if fm:
+        mt = re.search(r"^title:\s*(.+)$", fm.group(1), re.M)
+        if mt:
+            fm_title = mt.group(1).strip().strip('"').strip("'")
     first_line = next((l.strip() for l in raw.splitlines() if l.strip() and not l.startswith("---")), "")
-    title_text = first_line.lstrip("#").strip()
+    title_text = fm_title or first_line.lstrip("#").strip()
     if title_text.startswith("对") and ("的思考" in title_text or "的研究" in title_text):
         warnings.append(
             f"标题「{title_text}」为“关于式”结构，可考虑改为“X 及 Y”或对仗式，见 style-guide 2.3.0。")
-
-    # 简报体专项（依据 30 篇内审简报归纳）
-    if "编者按" not in raw[:400]:
-        warnings.append("未见「编者按」。内审简报 30/30 篇都有编者按，建议补写（背景+范围+发现+要求）。")
-    else:
-        metrics.append(("编者按", "有"))
 
     l1 = [t for lv, t in headings if lv == 2]
     l2 = [t for lv, t in headings if lv == 3]
     metrics.append(("一级标题数", str(len(l1))))
     metrics.append(("二级标题数", str(len(l2))))
+
+    # 简报体专项（依据 30 篇内审简报实测）
+    if args.genre == "jianbao":
+        editor_text = next((p for p in paragraphs if p.startswith("编者按")), "")
+        if not editor_text:
+            failures.append("简报体缺少「编者按」。模板 30/30 篇都有，需写清背景、范围、主要发现、对读者的要求。")
+        else:
+            editor_body = re.sub(r"^编者按[：:]?", "", editor_text)
+            editor_len = sum(1 for ch in editor_body if 0x4E00 <= ord(ch) <= 0x9FFF)
+            metrics.append(("编者按字数", str(editor_len)))
+            if not 40 <= editor_len <= 320:
+                warnings.append(f"编者按 {editor_len} 字，模板实测中位 90 字（34—239），建议压到 60—200 字。")
+        if not 2 <= len(l1) <= 4:
+            failures.append(f"一级标题 {len(l1)} 个，简报体要求 2—4 个（模板中位 3 个）。")
+    elif "编者按" in raw[:400]:
+        metrics.append(("编者按", "有"))
     if l1:
-        if len(l1) > 4:
-            warnings.append(f"一级标题 {len(l1)} 个，实测多数为 2—4 个，过多会稀释重点。")
         bad = [t for t in l1 if "关于" in t or t.endswith("？") or t.endswith("?")]
         for t in bad:
             warnings.append(f"一级标题「{t}」是「关于……」或问句，简报体多用名词性/动宾短语。")
+
+    # 每个一级下的二级数量（模板多为 2—4 个）
+    per_h1: list[list] = []
+    for block in blocks:
+        if block[0] == "h":
+            _, level, text = block
+            if level == 2:
+                per_h1.append([text, 0])
+            elif level == 3 and per_h1:
+                per_h1[-1][1] += 1
+    if per_h1:
+        metrics.append(("二级分布", "/".join(str(n) for _, n in per_h1)))
+        for text, n in per_h1:
+            if n == 0 and len(per_h1) > 1:
+                warnings.append(f"一级标题「{text}」下没有二级标题，模板多数每节 2—4 个。")
+            elif n > 5:
+                warnings.append(f"一级标题「{text}」下有 {n} 个二级标题，偏多，模板多为 2—4 个。")
 
     # 二级标题是否写成"判断 + 具体表现"
     if l2:

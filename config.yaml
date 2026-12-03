@@ -23,6 +23,7 @@ fonts:
   level4: 仿宋_GB2312
   body: 仿宋_GB2312
   page_number: 宋体
+  editor_note: 楷体_GB2312
   latin: Times New Roman
 
 sizes_pt:
@@ -30,6 +31,7 @@ sizes_pt:
   heading: 16    # 3号
   body: 16       # 3号
   page_number: 14  # 4号
+  editor_note: 16  # 编者按：楷体三号加粗（依据简报模板）
 
 paragraph:
   # 固定行距 28 磅（老大口径），首行缩进 2 字符
