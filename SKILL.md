@@ -147,7 +147,8 @@ python scripts/learn_templates.py
 | 一级标题用短语、二级用「判断 + 具体表现」 | `references/style-guide.md` 第二节 |
 | 平均句长中位 55 字、一级标题 2—4 个、必写编者按 | `scripts/quality_lint.py` + `references/quality-rubric.md` |
 
-**注意**：`learned-style.md`、`corpus/`、`templates/` 均不入库，换机器需重新放范文、重新生成。
+**脱敏画像已入库**：`references/corpus-profile.md` 是上述结论的脱敏版（只有聚合统计与结构规则，不含范文原文、单位名称、标题原文），随仓库分发，换机器可先读它。
+`learned-style.md`、`corpus/`、`templates/` 仍不入库，换机器需重新放范文、重新生成。
 通用规则（style-guide / outline-mode / quality-rubric / quality_lint）已入库，换机器自动生效。
 
 
