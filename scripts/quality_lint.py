@@ -264,6 +264,27 @@ def main() -> int:
             warnings.append(f"疑似口语句式（{label}）：…{snippet}…")
     else:
         metrics.append(("疑似口语句", "0"))
+    # 中文标点规范（GB/T 15834—2011）
+    punct_body = CITE.sub("", body_text)
+    punct_body = re.sub(r"https?://\S+", "", punct_body)
+    ascii_quotes = sum(punct_body.count(ch) for ch in ('"', "'"))
+    ascii_punct = 0
+    for m in re.finditer(r"[,;:?!()\.]", punct_body):
+        i = m.start()
+        prev = punct_body[i - 1] if i else ""
+        nxt = punct_body[i + 1] if i + 1 < len(punct_body) else ""
+        if re.match(r"[\u4e00-\u9fff]", prev or "") or re.match(r"[\u4e00-\u9fff]", nxt or ""):
+            ascii_punct += 1
+    metrics.append(("英文引号", str(ascii_quotes)))
+    metrics.append(("英文标点", str(ascii_punct)))
+    if ascii_quotes:
+        failures.append(
+            f"正文含 {ascii_quotes} 个英文引号，中文标点须用“”‘’；"
+            "运行 python scripts/fix_punctuation.py <文件> --write 可批量转换。")
+    if ascii_punct:
+        failures.append(
+            f"正文含 {ascii_punct} 个紧邻汉字的英文标点，应改为全角，例如 ，；：？！（）")
+
     # 数据句引用覆盖（在保留标记的句子上判断）
     data_sentences = [s for s in raw_sentences if re.search(r"[0-9０-９]", CITE.sub("", s))]
     cited = [s for s in data_sentences if CITE.search(s)]
