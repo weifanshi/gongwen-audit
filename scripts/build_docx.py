@@ -222,19 +222,10 @@ def add_heading(doc, level: int, text: str, cfg: dict, counters: list[int]) -> N
 
 
 def add_editor_note(doc, text: str, cfg: dict) -> None:
-    """编者按：楷体三号加粗，首行缩进 2 字符（依据简报模板）。"""
+    """编者按：楷体三号，仅「编者按：」标签加粗，正文常规字重。"""
     para = doc.add_paragraph(style=STYLE_EDITOR)
     set_paragraph_layout(para, cfg, first_line=True)
-    run = para.add_run(text)
-    set_run_font(run, cfg["fonts"]["editor_note"], cfg["fonts"]["latin"],
-                 cfg["sizes_pt"]["editor_note"], bold=True)
 
-
-def add_body(doc, text: str, cfg: dict) -> None:
-    para = doc.add_paragraph(style=STYLE_BODY)
-    set_paragraph_layout(para, cfg, first_line=True)
-
-    # 编者按：只加粗「编者按：」标签，正文不加粗
     label = ""
     for prefix in ("编者按：", "编者按:"):
         if text.startswith(prefix):
@@ -242,15 +233,23 @@ def add_body(doc, text: str, cfg: dict) -> None:
             break
     if label:
         head = para.add_run(label)
-        set_run_font(head, cfg["fonts"]["body"], cfg["fonts"]["latin"], cfg["sizes_pt"]["body"])
-        head.bold = True
+        set_run_font(head, cfg["fonts"]["editor_note"], cfg["fonts"]["latin"],
+                     cfg["sizes_pt"]["editor_note"], bold=True)
         rest = text[len(label):]
         if rest:
             run = para.add_run(rest)
-            set_run_font(run, cfg["fonts"]["body"], cfg["fonts"]["latin"], cfg["sizes_pt"]["body"])
-            run.bold = False
+            set_run_font(run, cfg["fonts"]["editor_note"], cfg["fonts"]["latin"],
+                         cfg["sizes_pt"]["editor_note"], bold=False)
         return
 
+    run = para.add_run(text)
+    set_run_font(run, cfg["fonts"]["editor_note"], cfg["fonts"]["latin"],
+                 cfg["sizes_pt"]["editor_note"], bold=False)
+
+
+def add_body(doc, text: str, cfg: dict) -> None:
+    para = doc.add_paragraph(style=STYLE_BODY)
+    set_paragraph_layout(para, cfg, first_line=True)
     run = para.add_run(text)
     set_run_font(run, cfg["fonts"]["body"], cfg["fonts"]["latin"], cfg["sizes_pt"]["body"])
 
