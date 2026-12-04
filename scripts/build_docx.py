@@ -262,11 +262,39 @@ def add_editor_note(doc, text: str, cfg: dict) -> None:
                  cfg["sizes_pt"]["editor_note"], bold=False)
 
 
+
+# ---- 层次标记加粗 ----
+ENUM_MARK = r"(一是|二是|三是|四是|五是|六是|七是|八是|一方面|另一方面)"
+SENT_SPLIT = re.compile(r"(?<=[。；])")
+ASPECT = re.compile(r"^([^，。；：\s]{2,8}(?:层面|方面))([，：])")
+
+
+def _bold_segments(text: str) -> list[tuple[str, bool]]:
+    """把正文切成 (片段, 是否加粗)，用于加粗层次标记。"""
+    out: list[tuple[str, bool]] = []
+    for sentence in SENT_SPLIT.split(text):
+        if not sentence:
+            continue
+        m = ASPECT.match(sentence)
+        if m:
+            out.append((m.group(1), True))
+            out.append((m.group(2), False))
+            sentence = sentence[m.end():]
+        for part in re.split(ENUM_MARK, sentence):
+            if not part:
+                continue
+            out.append((part, bool(re.fullmatch(ENUM_MARK, part))))
+    return out
+
 def add_body(doc, text: str, cfg: dict) -> None:
     para = doc.add_paragraph(style=STYLE_BODY)
     set_paragraph_layout(para, cfg, first_line=True)
-    run = para.add_run(text)
-    set_run_font(run, cfg["fonts"]["body"], cfg["fonts"]["latin"], cfg["sizes_pt"]["body"])
+    for seg, bold in _bold_segments(text):
+        run = para.add_run(seg)
+        set_run_font(run, cfg["fonts"]["body"], cfg["fonts"]["latin"],
+                     cfg["sizes_pt"]["body"])
+        if bold:
+            run.bold = True
 
 
 def build(md_path: Path, out_path: Path, cfg: dict) -> dict:
