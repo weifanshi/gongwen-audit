@@ -95,3 +95,17 @@
 - 缩进：±0.2 pt
 
 判定失败项：页边距、标题字体字号居中、层级字体字号编号、正文格式、页码域与奇偶页、素材标记残留、标题字体安装情况。
+
+## 脚注
+
+| 属性 | 规格 |
+|---|---|
+| 中文字体 | 楷体_GB2312 |
+| 西文字体 | Times New Roman |
+| 字号 | 小四号（12pt） |
+| 行距 | 单倍，段前段后 0 |
+| 缩进 | 无首行缩进 |
+| 序号 | 上标，随正文引用顺序自动编号 |
+
+由 `scripts/footnotes.py` 在生成 docx 后写入 OOXML（`word/footnotes.xml`），
+字体字号取自 `config.yaml` 的 `fonts.footnote` 与 `sizes_pt.footnote`。

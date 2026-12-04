@@ -324,7 +324,11 @@ def build(md_path: Path, out_path: Path, cfg: dict) -> dict:
     doc.save(out_path)
     if notes:
         from footnotes import add_footnotes
-        count = add_footnotes(out_path, notes)
+        count = add_footnotes(
+            out_path, notes,
+            size_half_points=int(round(float(cfg["sizes_pt"].get("footnote", 12)) * 2)),
+            font_east=cfg["fonts"].get("footnote", "楷体_GB2312"),
+            font_ascii=cfg["fonts"].get("latin", "Times New Roman"))
         stats["footnotes"] = count
     stats["chars"] = body_chars
     stats["font_warning"] = font_warning

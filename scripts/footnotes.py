@@ -41,18 +41,23 @@ def q(tag: str) -> str:
     return "{%s}%s" % (W, tag)
 
 
-def _footnote_body_xml(index: int, text: str) -> str:
+def _footnote_body_xml(index: int, text: str, font_east: str,
+                       font_ascii: str, size_pt: float) -> str:
     esc = (text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+    half = int(round(size_pt * 2))
     return (
         '<w:footnote w:id="%d">'
         '<w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/>'
         '<w:ind w:firstLine="0"/></w:pPr>'
-        '<w:r><w:rPr><w:vertAlign w:val="superscript"/><w:sz w:val="18"/></w:rPr>'
+        '<w:r><w:rPr><w:rFonts w:ascii="%s" w:eastAsia="%s" w:hAnsi="%s"/>'
+        '<w:vertAlign w:val="superscript"/><w:sz w:val="%d"/></w:rPr>'
         '<w:footnoteRef/></w:r>'
-        '<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="宋体" '
-        'w:hAnsi="Times New Roman"/><w:sz w:val="18"/></w:rPr>'
+        '<w:r><w:rPr><w:rFonts w:ascii="%s" w:eastAsia="%s" w:hAnsi="%s"/>'
+        '<w:sz w:val="%d"/></w:rPr>'
         '<w:t xml:space="preserve"> %s</w:t></w:r>'
-        "</w:p></w:footnote>" % (index, esc)
+        "</w:p></w:footnote>"
+        % (index, font_ascii, font_east, font_ascii, half,
+           font_ascii, font_east, font_ascii, half, esc)
     )
 
 
@@ -109,7 +114,9 @@ def _split_runs(root, size_half_points: int) -> list[int]:
 
 
 def add_footnotes(docx_path: str | Path, notes: list[str],
-                  size_half_points: int = 32) -> int:
+                  size_half_points: int = 24,
+                  font_east: str = "楷体_GB2312",
+                  font_ascii: str = "Times New Roman") -> int:
     """把 ⟦FN:n⟧ 占位符换成脚注引用，并写入 notes[n-1] 的内容。"""
     path = Path(docx_path)
     if not notes:
@@ -133,7 +140,9 @@ def add_footnotes(docx_path: str | Path, notes: list[str],
         '<w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>'
         "<w:r><w:continuationSeparator/></w:r></w:p></w:footnote>"
     )
-    body = "".join(_footnote_body_xml(i, notes[i - 1])
+    size_pt = size_half_points / 2.0
+    body = "".join(_footnote_body_xml(i, notes[i - 1], font_east,
+                                      font_ascii, size_pt)
                    for i in ids if i <= len(notes))
     data["word/footnotes.xml"] = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
