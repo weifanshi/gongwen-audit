@@ -16,6 +16,8 @@ from pathlib import Path
 from common import ensure_utf8_stdout, load_config
 
 CITE = re.compile(r"\[S(\d+)\]")
+FOOTNOTE = re.compile(r"\[\^\d+\]")
+DOC_CITE = re.compile(r"《[^》]{4,}》")
 SENTENCE = re.compile(r"[^。！？；\n]+[。！？；]?")
 HEADING = re.compile(r"^(#{1,5})\s+(.*)$")
 
@@ -368,15 +370,15 @@ def main() -> int:
         metrics.append(("引用核对", "已跳过（人工定稿无标记）"))
     else:
         data_sentences = [s for s in raw_sentences if re.search(r"[0-9０-９]", CITE.sub("", s))]
-        cited = [s for s in data_sentences if CITE.search(s)]
+        cited = [s for s in data_sentences if CITE.search(s) or FOOTNOTE.search(s) or DOC_CITE.search(s)]
         coverage = round(len(cited) / len(data_sentences) * 100, 1) if data_sentences else 100.0
         metrics.append(("含数字句子", str(len(data_sentences))))
         metrics.append(("引用覆盖率", f"{coverage}%"))
         if data_sentences and coverage < 90:
             failures.append(f"含数字句子引用覆盖率 {coverage}%，低于 90%；请补充 [S#] 素材编号。")
-        uncited = [s for s in data_sentences if not CITE.search(s)][:3]
+        uncited = [s for s in data_sentences if not (CITE.search(s) or FOOTNOTE.search(s) or DOC_CITE.search(s))][:3]
         for s in uncited:
-            warnings.append(f"未标注来源的数据句：{CITE.sub('', s)[:40]}…")
+            warnings.append(f"未标注来源的数据句：{FOOTNOTE.sub('', CITE.sub('', s))[:40]}…")
     # 结构：三段式
     if len(headings) >= 3:
         joined = "\n".join(f"{t}" for _, t in headings)
@@ -451,6 +453,8 @@ def main() -> int:
         metrics.append(("素材清单条目", str(len(material_status))))
         refs = sorted({int(m) for m in CITE.findall(raw)})
         metrics.append(("引用素材编号", "、".join(f"S{r}" for r in refs) if refs else "无"))
+        if not refs and footnote_count:
+            metrics.append(("引用方式", f"脚注 {footnote_count} 条"))
         if not material_status:
             failures.append("未能从素材清单解析出条目，请检查表格表头是否含「编号」「核实状态」。")
         else:
@@ -464,7 +468,7 @@ def main() -> int:
             if unconfirmed:
                 names = "、".join(f"S{r}({material_status[str(r)]})" for r in unconfirmed)
                 failures.append(f"引用了未经人工确认的素材：{names}。")
-            unused = [k for k in material_status if k not in {str(r) for r in refs}]
+            unused = [] if footnote_count else [k for k in material_status if k not in {str(r) for r in refs}]
             if unused:
                 warnings.append(f"素材清单中有 {len(unused)} 条未被引用：{'、'.join('S' + k for k in unused[:8])}。")
 
