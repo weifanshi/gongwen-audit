@@ -233,6 +233,24 @@ def add_editor_note(doc, text: str, cfg: dict) -> None:
 def add_body(doc, text: str, cfg: dict) -> None:
     para = doc.add_paragraph(style=STYLE_BODY)
     set_paragraph_layout(para, cfg, first_line=True)
+
+    # 编者按：只加粗「编者按：」标签，正文不加粗
+    label = ""
+    for prefix in ("编者按：", "编者按:"):
+        if text.startswith(prefix):
+            label = prefix
+            break
+    if label:
+        head = para.add_run(label)
+        set_run_font(head, cfg["fonts"]["body"], cfg["fonts"]["latin"], cfg["sizes_pt"]["body"])
+        head.bold = True
+        rest = text[len(label):]
+        if rest:
+            run = para.add_run(rest)
+            set_run_font(run, cfg["fonts"]["body"], cfg["fonts"]["latin"], cfg["sizes_pt"]["body"])
+            run.bold = False
+        return
+
     run = para.add_run(text)
     set_run_font(run, cfg["fonts"]["body"], cfg["fonts"]["latin"], cfg["sizes_pt"]["body"])
 
