@@ -165,6 +165,8 @@ python scripts/learn_templates.py
 
 **标题**：用"X 及 Y"或对仗式，不用"对……的……思考"。
 
+**案例进脚注**：正文只讲原理，句末标 [^n]，案例写脚注；uild_docx.py 生成真正的 Word 脚注。
+
 **标点**：全角。英文引号是最常见的错误来源，`quality_lint.py` 会直接判不通过，用 `fix_punctuation.py --write` 批量改。
 
 **交付文件被占用**：替换桌面文件前先查 `~$` 锁文件与 `WINWORD` 进程；Word 打开着会复制失败，此时应提示用户关闭，或另存为 `_v2` 再说明。

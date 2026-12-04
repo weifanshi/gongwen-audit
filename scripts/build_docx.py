@@ -46,7 +46,11 @@ def clean_text(text: str) -> str:
     return text.strip()
 
 
-def parse_markdown(path: Path) -> tuple[dict, list[tuple[int, str]]]:
+FOOTNOTE_DEF = re.compile(r"^\[\^(\d+)\]\s*[:：]\s*(.+)$")
+FOOTNOTE_REF = re.compile(r"\[\^(\d+)\]")
+
+
+def parse_markdown(path: Path) -> tuple[dict, list[tuple[int, str]], list[str]]:
     raw = path.read_text(encoding="utf-8-sig")
     meta: dict = {}
     match = FRONT_MATTER.match(raw)
@@ -54,10 +58,18 @@ def parse_markdown(path: Path) -> tuple[dict, list[tuple[int, str]]]:
         meta = yaml.safe_load(match.group(1)) or {}
         raw = raw[match.end():]
 
+    notes: dict[int, str] = {}
     blocks: list[tuple[int, str]] = []
     for line in raw.splitlines():
         stripped = line.strip()
         if not stripped or stripped.startswith("<!--"):
+            continue
+        fn = FOOTNOTE_DEF.match(stripped)
+        if fn:
+            notes[int(fn.group(1))] = fn.group(2).strip()
+            continue
+        stripped = FOOTNOTE_REF.sub(lambda m: "⟦FN:%s⟧" % m.group(1), stripped)
+        if not stripped:
             continue
         if stripped in {"---", "***", "___"}:
             continue
@@ -70,6 +82,9 @@ def parse_markdown(path: Path) -> tuple[dict, list[tuple[int, str]]]:
             blocks.append((len(heading.group(1)), heading.group(2)))
         else:
             blocks.append((0, stripped))
+
+    ordered = [notes[i] for i in sorted(notes)]
+    return meta, blocks, ordered
     return meta, blocks
 
 
@@ -255,7 +270,7 @@ def add_body(doc, text: str, cfg: dict) -> None:
 
 
 def build(md_path: Path, out_path: Path, cfg: dict) -> dict:
-    meta, blocks = parse_markdown(md_path)
+    meta, blocks, notes = parse_markdown(md_path)
     title_font, font_warning = resolve_title_font(cfg)
 
     if not blocks:
@@ -307,6 +322,10 @@ def build(md_path: Path, out_path: Path, cfg: dict) -> dict:
     doc.core_properties.comments = "由 gongwen-audit 生成"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     doc.save(out_path)
+    if notes:
+        from footnotes import add_footnotes
+        count = add_footnotes(out_path, notes)
+        stats["footnotes"] = count
     stats["chars"] = body_chars
     stats["font_warning"] = font_warning
     return stats
@@ -332,6 +351,8 @@ def main() -> int:
     print(f"[完成] {out_path}")
     print(f"  标题：{stats['title']}")
     print(f"  层级标题 {stats['headings']} 个，正文段落 {stats['paragraphs']} 段，约 {stats['chars']} 字")
+    if stats.get("footnotes"):
+        print(f"  脚注 {stats['footnotes']} 条")
     if stats["font_warning"]:
         print(f"  [提醒] {stats['font_warning']}")
     print("  下一步：python scripts/check_format.py " + str(out_path))
