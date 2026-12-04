@@ -159,6 +159,11 @@ def main() -> int:
     elif avg_len > 60:
         warnings.append(f"平均句长 {avg_len} 字偏长，简报体实测中位 55 字，建议拆句。")
 
+    # 句式：对举式口语表达
+    for m in re.finditer(r"不是[^。；！？]{1,20}(而是|，而是)", clean_body):
+        warnings.append(
+            "出现「不是……而是……」句式：%s…，公文宜改为判断句直陈。" % clean_body[m.start(): m.start()+24])
+
     # 标题形态：慎用"对……的……思考"
     fm = re.match(r"^---\s*\n(.*?)\n---", raw, re.S)
     fm_title = ""
