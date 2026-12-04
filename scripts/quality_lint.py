@@ -113,6 +113,9 @@ def main() -> int:
         print(f"[错误] 找不到文件：{path}")
         return 2
     raw = path.read_text(encoding="utf-8-sig")
+    # 脚注定义不参与正文章节判定
+    footnote_count = len(re.findall(r"(?m)^\[\^\d+\]", raw))
+    raw = re.sub(r"(?m)^\[\^\d+\].*$", "", raw)
 
     failures: list[str] = []
     warnings: list[str] = []
@@ -254,11 +257,14 @@ def main() -> int:
         if "、" in title.split("：")[0]:
             warnings.append(f"政策建议小标题「{title}」用顿号列举；用户改稿时倾向动宾对仗，如「明确制度标准，推动登记备案」。")
 
-    # 案例密度：问题篇是否落到"例如，某单位"
+    # 案例密度：正文案例，或脚注形式案例（案例进脚注时正文只讲原理）
     case_hits = clean_body.count("例如") + clean_body.count("比如")
+    footnote_hits = footnote_count
     metrics.append(("案例提示词", str(case_hits)))
-    if l2 and case_hits == 0:
-        warnings.append("全文没有「例如，某单位……」式案例。问题类简报宜给 1—3 个具体案例支撑判断。")
+    if footnote_hits:
+        metrics.append(("脚注案例", str(footnote_hits)))
+    if l2 and case_hits == 0 and footnote_hits == 0:
+        warnings.append("全文没有案例：正文可用「例如」，或按脚注形式呈现（[^1] + 文末定义）。")
 
     long_paras = [i + 1 for i, p in enumerate(paragraphs) if len(p) > 300]
     if long_paras:
@@ -393,7 +399,16 @@ def main() -> int:
                 suggestion_mode = any(w in text for w in CATEGORIES["建议"])
         elif suggestion_mode:
             suggestion_paras.append(block[1])
-    action_hits = sum(1 for p in suggestion_paras if p.startswith(tuple(ACTION_VERBS)))
+    def _strip_ordinal(text: str) -> str:
+        return re.sub(r"^([一二三四五六七八九十]是|首先|其次|再次|最后)[，、]?\s*", "", text.lstrip())
+
+    def _is_action(text: str) -> bool:
+        # 段内以「一是/二是……」分条，或段首即是动作词，都算动作句
+        if re.search(r"[一二三四五六七八九十]是", text):
+            return True
+        return _strip_ordinal(text).startswith(tuple(ACTION_VERBS))
+
+    action_hits = sum(1 for p in suggestion_paras if _is_action(p))
     metrics.append(("建议段动作开头", f"{action_hits}/{len(suggestion_paras)}"))
     if suggestion_paras and action_hits / len(suggestion_paras) < 0.5:
         warnings.append("建议部分以「建议/要/应/需」等动作开头的段落偏少，表述可能偏空。")
