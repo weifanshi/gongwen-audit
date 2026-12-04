@@ -366,7 +366,6 @@ def main() -> int:
         uncited = [s for s in data_sentences if not CITE.search(s)][:3]
         for s in uncited:
             warnings.append(f"未标注来源的数据句：{CITE.sub('', s)[:40]}…")
-
     # 结构：三段式
     if len(headings) >= 3:
         joined = "\n".join(f"{t}" for _, t in headings)
