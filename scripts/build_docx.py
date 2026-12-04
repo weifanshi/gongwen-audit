@@ -267,6 +267,9 @@ def add_editor_note(doc, text: str, cfg: dict) -> None:
 ENUM_MARK = r"(一是|二是|三是|四是|五是|六是|七是|八是|一方面|另一方面)"
 SENT_SPLIT = re.compile(r"(?<=[。；])")
 ASPECT = re.compile(r"^([^，。；：\s]{2,8}(?:层面|方面))([，：])")
+# 「××侧」常直接接续动词，不要求后跟标点；排除"侧面""两侧"等
+SIDE = re.compile(r"^([^，。；：\s]{1,5}侧)(?!面)")
+SIDE_STOP = {"两侧", "一侧", "内侧", "外侧", "单侧"}
 
 
 def _bold_segments(text: str) -> list[tuple[str, bool]]:
@@ -280,6 +283,11 @@ def _bold_segments(text: str) -> list[tuple[str, bool]]:
             out.append((m.group(1), True))
             out.append((m.group(2), False))
             sentence = sentence[m.end():]
+        else:
+            side = SIDE.match(sentence)
+            if side and side.group(1) not in SIDE_STOP:
+                out.append((side.group(1), True))
+                sentence = sentence[len(side.group(1)):]
         for part in re.split(ENUM_MARK, sentence):
             if not part:
                 continue
