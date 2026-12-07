@@ -55,13 +55,14 @@ Linux / 麒麟机器用软链接：`ln -s /path/to/gongwen-audit ~/.dsh/skills/g
 
 ### 换机器会缺什么
 
-有三类资产**按设计不入库**（含范文原文或本机绝对路径），新机器上不存在：
+有四类资产**按设计不入库**（含范文原文、内部资料或本机绝对路径），新机器上不存在：
 
 | 缺的 | 影响 | 补法 |
 |---|---|---|
 | `templates/` 范文 | `learn_templates.py` 无料可学 | 自行放入一批同类范文（doc/docx/pdf/wps，pdf 先转文本） |
 | `corpus/` 统计与搭配库 | `style_guard.py check` 报「缺少搭配库」 | 有范文后跑 `learn_templates.py` 与 `style_guard.py build` |
 | `references/learned-style.md` | 无逐篇风格画像 | 通读范文后自行撰写，或直接用已入库的 `corpus-profile.md` |
+| `资料/` 本地参考制度 | 无内部制度原文可查 | 只在本地补齐，绝不放仓库；按 `00-索引.md` 建立索引 |
 
 **没有这些也能写稿**：词表、句式规则、结构检查、版式校验、标点规范都照常工作；
 只有"语料搭配覆盖率"这一项用不了。
@@ -88,8 +89,9 @@ references/              规则库：流程、版式、文风、内审角度、�
 scripts/                 生成与校验脚本
 assets/task-template.md  任务卡模板
 templates/               范文（不入库）
-corpus/                  检索统计（不入库）
-tasks/                   任务产物（不入库）
+corpus/                  语料统计与搭配库（不入库）
+资料/                    内部参考制度（不入库，禁止外传）
+tasks/                   任务产物（入库；页面图除外）
 docs/                    设计说明与计划
 ```
 
@@ -116,7 +118,7 @@ python %USERPROFILE%\.dsh\skills\github-sync\scripts\gh.py pull gongwen
 python %USERPROFILE%\.dsh\skills\github-sync\scripts\gh.py push gongwen --tag v1.0.0
 ```
 
-**入库范围**：技能代码、任务稿（`tasks/`）、检索素材与统计（`corpus/`）都可以上传；**只有参考范文及其衍生内容不入库**——`templates/`、`references/learned-style.md`、`corpus/template-stats.md`。`.gitignore` 已覆盖，禁止 `git add -f`。
+**入库范围**：技能代码（`SKILL.md`、`references/`、`scripts/`、`assets/`、`docs/`）与任务稿（`tasks/`，页面图除外）。**不入库**：`templates/`（范文）、`corpus/`（语料统计）、`资料/`（内部制度）、`references/learned-style.md`。`.gitignore` 已覆盖，禁止 `git add -f`。
 
 ## 依赖
 
