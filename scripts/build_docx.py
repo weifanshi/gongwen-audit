@@ -15,6 +15,7 @@ from pathlib import Path
 import yaml
 from docx import Document
 from docx.enum.style import WD_STYLE_TYPE
+from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -77,6 +78,9 @@ def parse_markdown(path: Path) -> tuple[dict, list[tuple[int, str]], list[str]]:
             stripped = stripped.lstrip(">").strip()
             if not stripped:
                 continue
+        if stripped.startswith("|") and stripped.endswith("|"):
+            blocks.append((9, stripped))
+            continue
         heading = re.match(r"^(#{1,5})\s+(.*)$", stripped)
         if heading:
             blocks.append((len(heading.group(1)), heading.group(2)))
@@ -305,6 +309,86 @@ def add_body(doc, text: str, cfg: dict) -> None:
             run.bold = True
 
 
+
+def _set_cell_font(cell, cfg: dict, font: str, size: float, bold: bool = False):
+    for p in cell.paragraphs:
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.first_line_indent = Pt(0)
+        p.paragraph_format.space_before = Pt(2)
+        p.paragraph_format.space_after = Pt(2)
+        for r in p.runs:
+            set_run_font(r, font, cfg["fonts"]["latin"], size)
+            r.bold = bold
+
+
+def _three_line_borders(table):
+    """三线表：上下粗线、表头下细线，无竖线。"""
+    tblPr = table._tbl.tblPr
+    for old in tblPr.findall(qn("w:tblBorders")):
+        tblPr.remove(old)
+    borders = OxmlElement("w:tblBorders")
+    for edge, sz in (("top", "12"), ("bottom", "12")):
+        el = OxmlElement("w:%s" % edge)
+        el.set(qn("w:val"), "single")
+        el.set(qn("w:sz"), sz)
+        el.set(qn("w:color"), "000000")
+        borders.append(el)
+    for edge in ("left", "right", "insideH", "insideV"):
+        el = OxmlElement("w:%s" % edge)
+        el.set(qn("w:val"), "none")
+        borders.append(el)
+    tblPr.append(borders)
+
+
+def add_caption(doc, text: str, cfg: dict) -> None:
+    para = doc.add_paragraph()  # 表题不套正文样式，避免正文格式校验误判
+    para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    para.paragraph_format.first_line_indent = Pt(0)
+    para.paragraph_format.space_before = Pt(6)
+    para.paragraph_format.space_after = Pt(3)
+    para.paragraph_format.keep_with_next = True
+    run = para.add_run(text)
+    set_run_font(run, cfg["fonts"]["level1"], cfg["fonts"]["latin"], 12)
+
+
+def add_table(doc, rows: list[str], cfg: dict) -> None:
+    cells = [[c.strip() for c in row.strip().strip("|").split("|")] for row in rows]
+    cells = [c for c in cells if not all(re.fullmatch(r":?-{2,}:?", x or "-") for x in c)]
+    if not cells:
+        return
+    width = max(len(r) for r in cells)
+    for r in cells:
+        r.extend([""] * (width - len(r)))
+    table = doc.add_table(rows=len(cells), cols=width)
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.autofit = True
+    _three_line_borders(table)
+    for i, row in enumerate(cells):
+        for j, val in enumerate(row):
+            cell = table.cell(i, j)
+            cell.text = ""
+            cell.paragraphs[0].add_run(val)
+        _set_cell_font_row = table.rows[i]
+        for j in range(width):
+            cell = table.cell(i, j)
+            _set_cell_font(cell, cfg, cfg["fonts"]["level1"] if i == 0 else cfg["fonts"]["body"],
+                           12, bold=(i == 0))
+        if i == 0:
+            for j in range(width):
+                tcPr = table.cell(i, j)._tc.get_or_add_tcPr()
+                borders = OxmlElement("w:tcBorders")
+                bottom = OxmlElement("w:bottom")
+                bottom.set(qn("w:val"), "single")
+                bottom.set(qn("w:sz"), "6")
+                bottom.set(qn("w:color"), "000000")
+                borders.append(bottom)
+                tcPr.append(borders)
+    # 表后留一点空（同样不套正文样式）
+    after = doc.add_paragraph()
+    after.paragraph_format.first_line_indent = Pt(0)
+    after.paragraph_format.space_before = Pt(0)
+    after.paragraph_format.space_after = Pt(0)
+
 def build(md_path: Path, out_path: Path, cfg: dict) -> dict:
     meta, blocks, notes = parse_markdown(md_path)
     title_font, font_warning = resolve_title_font(cfg)
@@ -328,9 +412,25 @@ def build(md_path: Path, out_path: Path, cfg: dict) -> dict:
         stats["title"] = title
         body_chars += len(title)
 
+    table_rows: list[str] = []
+
+    def _flush_table():
+        nonlocal table_rows
+        if table_rows:
+            add_table(doc, table_rows, cfg)
+            table_rows = []
+
     for level, text in blocks:
+        if level == 9:
+            table_rows.append(text)
+            continue
+        _flush_table()
         text = clean_text(text)
         if not text:
+            continue
+        if level == 0 and re.match(r"^表\s*\d+", text):
+            add_caption(doc, text, cfg)
+            stats["paragraphs"] += 1
             continue
         if level == 0:
             if text.startswith("编者按"):
@@ -350,6 +450,8 @@ def build(md_path: Path, out_path: Path, cfg: dict) -> dict:
             add_heading(doc, level - 1, text, cfg, counters)
             stats["headings"] += 1
             body_chars += len(text)
+
+    _flush_table()
 
     if not stats["title"]:
         raise SystemExit("未找到标题：请在 front matter 写 title，或用 `# 标题` 开头。")
