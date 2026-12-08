@@ -164,6 +164,19 @@ def main() -> int:
     elif avg_len > 60:
         warnings.append(f"平均句长 {avg_len} 字偏长，简报体实测中位 55 字，建议拆句。")
 
+    # 背景段：引政策后是否解读（目的/导向/趋势）
+    m_bg = re.search(r"(?ms)^##\s*一、.*?(?=^##\s|\Z)", raw)
+    if m_bg:
+        bg = m_bg.group(0)
+        if "《" in bg:
+            read_marks = sum(bg.count(k) for k in
+                             ("目的在于", "旨在", "表明", "凸显", "趋势", "导向", "意味着", "指向"))
+            metrics.append(("背景政策解读", str(read_marks)))
+            if read_marks < 3:
+                warnings.append(
+                    "背景段引用政策后缺少解读：应说明文件目的、政策导向与趋势，并收回到本文主题"
+                    "（见 style-guide 2.3.10）。")
+
     # 句式：对举式口语表达
     for m in re.finditer(r"不是[^。；！？]{1,20}(而是|，而是)", clean_body):
         warnings.append(
