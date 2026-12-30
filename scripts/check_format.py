@@ -157,8 +157,13 @@ def check_heading(p, level: int, index: int, cfg: dict) -> None:
         expected = f"{cn_number(index)}、"
         ok = text.startswith(expected)
     elif level == 2:
-        expected = f"（{cn_number(index)}）"
-        ok = text.startswith(expected)
+        # 案例汇编类材料允许「案例一：」这类自带编号作二级标题
+        if re.match(r"^案例[一二三四五六七八九十百零〇]+[：:]", text):
+            expected = "案例N："
+            ok = True
+        else:
+            expected = f"（{cn_number(index)}）"
+            ok = text.startswith(expected)
     elif level == 3:
         expected = f"{index}."
         ok = text.startswith(expected)

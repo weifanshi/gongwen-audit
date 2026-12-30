@@ -233,6 +233,9 @@ def add_heading(doc, level: int, text: str, cfg: dict, counters: list[int]) -> N
         counters[deeper] = 0
     prefix = heading_prefix(level, counters[level - 1])
     body = strip_heading_prefix(level, text)
+    # 自带编号的标题（如「案例一：……」）不再叠加自动序号
+    if re.match(r"^案例[一二三四五六七八九十百零〇]+", body):
+        prefix = ""
     para = doc.add_paragraph(style=STYLE_HEADING[level])
     set_paragraph_layout(para, cfg, first_line=True)
     para.paragraph_format.keep_with_next = True
